@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Inventory{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>💊 Pharmacy & Inventory</h1>
+  <p>Track medicines, equipment and medical supplies</p>
+</div>
+<div class="card">
+  <div class="section-header">
+    <h2>Stock List</h2>
+    <button class="btn btn-primary" onclick="openModal('addItem')">+ Add Item</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Item</th><th>Category</th><th>Quantity</th><th>Unit</th><th>Level</th></tr></thead>
+      <tbody>
+        {% for item in inventory %}
+        <tr>
+          <td><code>#{{ item.id }}</code></td>
+          <td><strong>{{ item.item }}</strong></td>
+          <td><span class="badge badge-blue">{{ item.category }}</span></td>
+          <td>{{ item.quantity }}</td>
+          <td>{{ item.unit }}</td>
+          <td>
+            {% if item.quantity > 100 %}<span class="badge badge-green">Good</span>
+            {% elif item.quantity > 30 %}<span class="badge badge-orange">Low</span>
+            {% else %}<span class="badge badge-red">Critical</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-bg" id="addItem">
+  <div class="modal">
+    <h2>➕ Add Inventory Item</h2>
+    <div class="form-group">
+      <label>Item Name</label>
+      <input id="i-item" placeholder="e.g. Paracetamol 500mg" required minlength="2" maxlength="100"/>
+      <div id="i-item-error" class="error-message"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Category</label>
+        <select id="i-cat" required>
+          <option value="">Select category</option>
+          <option value="Medicine">Medicine</option>
+          <option value="Equipment">Equipment</option>
+          <option value="Fluids">Fluids</option>
+          <option value="Supplies">Supplies</option>
+        </select>
+        <div id="i-cat-error" class="error-message"></div>
+      </div>
+      <div class="form-group">
+        <label>Unit</label>
+        <input id="i-unit" placeholder="Tablets / Units / Bottles" required minlength="2" maxlength="50"/>
+        <div id="i-unit-error" class="error-message"></div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Quantity</label>
+      <input id="i-qty" type="number" placeholder="100" required min="0" max="10000"/>
+      <div id="i-qty-error" class="error-message"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('addItem')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitItem()">Add</button>
+    </div>
+  </div>
+</div>
+<script>
+function clearErrors() {
+  document.querySelectorAll('.error-message').forEach(el => el.textContent = '');
+  document.querySelectorAll('input, select').forEach(el => el.classList.remove('error'));
+}
+
+function showError(id, message) {
+  document.getElementById(id + '-error').textContent = message;
+  document.getElementById(id).classList.add('error');
+}
+
+function validateInventoryForm() {
+  clearErrors();
+  let isValid = true;
+
+  const item = document.getElementById('i-item').value.trim();
+  if (!item || item.length < 2) {
+    showError('i-item', 'Item name must be at least 2 characters');
+    isValid = false;
+  }
+
+  const category = document.getElementById('i-cat').value;
+  if (!category) {
+    showError('i-cat', 'Please select a category');
+    isValid = false;
+  }
+
+  const unit = document.getElementById('i-unit').value.trim();
+  if (!unit || unit.length < 2) {
+    showError('i-unit', 'Unit must be at least 2 characters');
+    isValid = false;
+  }
+
+  const quantity = document.getElementById('i-qty').value;
+  if (!quantity || isNaN(quantity) || quantity < 0 || quantity > 10000) {
+    showError('i-qty', 'Quantity must be between 0 and 10000');
+    isValid = false;
+  }
+
+  return isValid;
+}
+
+async function submitItem() {
+  if (!validateInventoryForm()) {
+    return;
+  }
+
+  const data = {
+    item: document.getElementById('i-item').value.trim(),
+    category: document.getElementById('i-cat').value,
+    quantity: parseInt(document.getElementById('i-qty').value),
+    unit: document.getElementById('i-unit').value.trim(),
+  };
+
+  try {
+    const res = await apiPost('/api/inventory', data);
+    if (res.success) {
+      showToast('Item added successfully!');
+      closeModal('addItem');
+      // Clear form
+      document.querySelectorAll('#addItem input, #addItem select').forEach(el => el.value = '');
+      setTimeout(() => location.reload(), 1000);
+    } else {
+      showToast(res.error || 'Failed to add item', 'var(--danger)');
+    }
+  } catch (error) {
+    showToast('Error adding item', 'var(--danger)');
+  }
+}
+</script>
+{% endblock %}

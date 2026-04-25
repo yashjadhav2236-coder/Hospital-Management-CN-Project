@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1>Welcome, {{ username }} - Hospital Dashboard</h1>
+  <p>Real-time overview — Web Server running on <strong style="color:var(--accent)">{{ server_ip }}:5000</strong></p>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card" style="--accent-color: #00d4aa">
+    <div class="stat-num" style="color:var(--accent)">{{ patients }}</div>
+    <div class="stat-label">Total Patients</div>
+    <div class="stat-icon">🧑‍⚕️</div>
+  </div>
+  <div class="stat-card" style="--accent-color: #3b82f6">
+    <div class="stat-num" style="color:var(--accent2)">{{ doctors }}</div>
+    <div class="stat-label">Doctors</div>
+    <div class="stat-icon">👨‍⚕️</div>
+  </div>
+  <div class="stat-card" style="--accent-color: #f0883e">
+    <div class="stat-num" style="color:var(--warn)">{{ appointments }}</div>
+    <div class="stat-label">Appointments</div>
+    <div class="stat-icon">📅</div>
+  </div>
+  <div class="stat-card" style="--accent-color: #f85149">
+    <div class="stat-num" style="color:var(--danger)">{{ critical }}</div>
+    <div class="stat-label">Critical Cases</div>
+    <div class="stat-icon">🚨</div>
+  </div>
+</div>
+
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:20px">
+
+  <div class="card">
+    <div class="section-header">
+      <h2>🌐 Network Layer</h2>
+      <span class="badge badge-green">LIVE</span>
+    </div>
+    <table>
+      <tr><td style="color:var(--muted);font-size:12px">Server IP</td><td><code style="color:var(--accent)">{{ server_ip }}</code></td></tr>
+      <tr><td style="color:var(--muted);font-size:12px">Hostname</td><td><code>{{ server_host }}</code></td></tr>
+      <tr><td style="color:var(--muted);font-size:12px">Port</td><td><code>5000</code></td></tr>
+      <tr><td style="color:var(--muted);font-size:12px">Protocol</td><td><span class="badge badge-blue">HTTP/TCP</span></td></tr>
+      <tr><td style="color:var(--muted);font-size:12px">Architecture</td><td><span class="badge badge-green">Client-Server</span></td></tr>
+      <tr><td style="color:var(--muted);font-size:12px">API Format</td><td><span class="badge badge-orange">REST/JSON</span></td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="section-header">
+      <h2>📡 API Endpoints</h2>
+    </div>
+    <table>
+      <tr><td><span class="badge badge-green">GET</span></td><td><code>/api/patients</code></td></tr>
+      <tr><td><span class="badge badge-blue">POST</span></td><td><code>/api/patients</code></td></tr>
+      <tr><td><span class="badge badge-red">DELETE</span></td><td><code>/api/patients/&lt;id&gt;</code></td></tr>
+      <tr><td><span class="badge badge-blue">POST</span></td><td><code>/api/doctors</code></td></tr>
+      <tr><td><span class="badge badge-blue">POST</span></td><td><code>/api/appointments</code></td></tr>
+      <tr><td><span class="badge badge-green">GET</span></td><td><code>/api/stats</code></td></tr>
+    </table>
+  </div>
+
+</div>
+
+<div class="card" style="margin-top:20px">
+  <div class="section-header">
+    <h2>📊 Patient Status Live</h2>
+    <button class="btn btn-primary btn-sm" onclick="refreshStats()">↻ Refresh</button>
+  </div>
+  <div id="status-bars" style="display:flex;gap:40px;padding:10px 0">
+    <div><div id="s-admitted" style="font-size:28px;font-weight:700;color:var(--accent)">—</div><div style="font-size:12px;color:var(--muted)">Admitted</div></div>
+    <div><div id="s-critical" style="font-size:28px;font-weight:700;color:var(--danger)">—</div><div style="font-size:12px;color:var(--muted)">Critical</div></div>
+    <div><div id="s-discharged" style="font-size:28px;font-weight:700;color:var(--accent2)">—</div><div style="font-size:12px;color:var(--muted)">Discharged</div></div>
+  </div>
+  <small style="color:var(--muted)">↑ Fetched via GET /api/stats — live HTTP request from your browser to the Flask server</small>
+</div>
+
+<script>
+async function refreshStats() {
+  const res = await fetch('/api/stats');
+  const d = await res.json();
+  document.getElementById('s-admitted').textContent = d.admitted;
+  document.getElementById('s-critical').textContent = d.critical;
+  document.getElementById('s-discharged').textContent = d.discharged;
+}
+refreshStats();
+</script>
+{% endblock %}

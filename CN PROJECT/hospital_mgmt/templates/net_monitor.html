@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Live Network Monitor{% endblock %}
+
+{% block content %}
+<style>
+.live-indicator { display: inline-block; width: 8px; height: 8px; background: var(--danger); border-radius: 50%; margin-right: 8px; animation: pulse 1.5s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(248,81,73,0.7); } 70% { box-shadow: 0 0 0 10px rgba(248,81,73,0); } 100% { box-shadow: 0 0 0 0 rgba(248,81,73,0); } }
+.method-get { color: var(--accent2); background: rgba(59,130,246,.15); padding: 4px 8px; border-radius: 4px; font-weight: 600; font-size: 11px; }
+.method-post { color: #10b981; background: rgba(16,185,129,.15); padding: 4px 8px; border-radius: 4px; font-weight: 600; font-size: 11px; }
+.method-delete { color: var(--danger); background: rgba(248,81,73,.15); padding: 4px 8px; border-radius: 4px; font-weight: 600; font-size: 11px; }
+.log-row { animation: slideIn 0.3s ease-out; }
+@keyframes slideIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+.stat-card.get { border-top: 3px solid var(--accent2); }
+.stat-card.post { border-top: 3px solid #10b981; }
+.stat-card.delete { border-top: 3px solid var(--danger); }
+.stat-card.other { border-top: 3px solid var(--warn); }
+.counter-animate { transition: all 0.3s; }
+.counter-animate.changed { transform: scale(1.1); color: #fff; }
+</style>
+
+<div class="page-header section-header">
+  <div>
+    <h1><span class="live-indicator"></span>Live Traffic Monitor</h1>
+    <p>Intercepting internal server traffic using Python Flask request hooks.</p>
+  </div>
+  <button class="btn btn-danger" onclick="clearLogs()">Clear Logs</button>
+</div>
+
+<div class="stats-grid" id="stats-container">
+  <div class="stat-card get">
+    <div class="stat-num counter-animate" id="stat-get">0</div>
+    <div class="stat-label">GET Requests</div>
+  </div>
+  <div class="stat-card post">
+    <div class="stat-num counter-animate" id="stat-post">0</div>
+    <div class="stat-label">POST Requests</div>
+  </div>
+  <div class="stat-card delete">
+    <div class="stat-num counter-animate" id="stat-delete">0</div>
+    <div class="stat-label">DELETE Requests</div>
+  </div>
+  <div class="stat-card other">
+    <div class="stat-num counter-animate" id="stat-other">0</div>
+    <div class="stat-label">OTHER Requests</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Client IP</th>
+          <th>Method</th>
+          <th>Endpoint</th>
+          <th>Status</th>
+          <th>Latency (ms)</th>
+        </tr>
+      </thead>
+      <tbody id="logs-body">
+        <tr><td colspan="6" style="text-align:center; color: var(--muted);">Waiting for traffic...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let lastStats = { GET: -1, POST: -1, DELETE: -1, OTHER: -1 };
+let lastLogCount = 0;
+
+async function fetchLogs() {
+  try {
+    const res = await fetch('/api/logs');
+    const data = await res.json();
+    
+    // Update Stats
+    ['GET', 'POST', 'DELETE', 'OTHER'].forEach(method => {
+      const el = document.getElementById(`stat-${method.toLowerCase()}`);
+      if (lastStats[method] !== data.stats[method]) {
+        el.textContent = data.stats[method];
+        el.classList.add('changed');
+        setTimeout(() => el.classList.remove('changed'), 300);
+        lastStats[method] = data.stats[method];
+      }
+    });
+
+    // Update Table
+    const tbody = document.getElementById('logs-body');
+    if (data.logs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: var(--muted);">No logs yet. Try clicking around the app.</td></tr>';
+      lastLogCount = 0;
+      return;
+    }
+
+    if (data.logs.length !== lastLogCount) {
+        let html = '';
+        data.logs.forEach((log, index) => {
+          let methodClass = 'other';
+          if(['GET','POST','DELETE'].includes(log.method)) methodClass = log.method.toLowerCase();
+          
+          let rowClass = index === 0 && lastLogCount > 0 ? 'log-row' : ''; // animate only the newest
+          
+          html += `<tr class="${rowClass}">
+            <td><span class="badge" style="background:var(--surface)">${log.timestamp}</span></td>
+            <td style="font-family: monospace; color:#a5d6ff;">${log.client_ip}</td>
+            <td><span class="method-${methodClass}">${log.method}</span></td>
+            <td>${log.endpoint}</td>
+            <td>
+              <span class="badge ${log.status < 400 ? 'badge-green' : 'badge-red'}">${log.status}</span>
+            </td>
+            <td>${log.latency} ms</td>
+          </tr>`;
+        });
+        tbody.innerHTML = html;
+        lastLogCount = data.logs.length;
+    }
+
+  } catch (err) {
+    console.error("Monitor polling failed", err);
+  }
+}
+
+async function clearLogs() {
+  await fetch('/api/logs/clear', { method: 'POST' });
+  lastLogCount = 0;
+  fetchLogs();
+  showToast('Logs cleared');
+}
+
+// Poll every 1.5 seconds
+setInterval(fetchLogs, 1500);
+fetchLogs(); // initial fetch
+</script>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Network Info{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>🌐 Server & Network Info</h1>
+  <p>Live networking data from the Flask web server — core of your Computer Networks project</p>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
+  <div class="card">
+    <div class="section-header"><h2>🖥️ Server Details</h2><span class="badge badge-green">LIVE</span></div>
+    <table>
+      <tr><td style="color:var(--muted);font-size:12px;width:130px">IP Address</td><td><code style="color:var(--accent)">{{ info.server_ip }}</code></td></tr>
+      <tr><td style="color:var(--muted);font-size:12px">Hostname</td><td><code>{{ info.hostname }}</code></td></tr>
+      <tr><td style="color:var(--muted);font-size:12px">Port</td><td><code>{{ info.port }}</code></td></tr>
+      <tr><td style="color:var(--muted);font-size:12px">Protocol</td><td><span class="badge badge-blue">{{ info.protocol }}</span></td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <div class="section-header"><h2>📨 This HTTP Request</h2></div>
+    <table>
+      <tr><td style="color:var(--muted);font-size:12px;width:130px">Client IP</td><td><code style="color:var(--accent2)">{{ info.client_ip }}</code></td></tr>
+      <tr><td style="color:var(--muted);font-size:12px">Method</td><td><span class="badge badge-green">{{ info.method }}</span></td></tr>
+      <tr><td style="color:var(--muted);font-size:12px">URL</td><td><code style="font-size:11px">{{ info.request_url }}</code></td></tr>
+      <tr><td style="color:var(--muted);font-size:12px">Browser</td><td style="font-size:11px;color:var(--muted)">{{ info.user_agent[:60] }}...</td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:20px">
+  <div class="section-header"><h2>📋 HTTP Request Headers</h2></div>
+  <div style="background:var(--surface);border-radius:8px;padding:16px;font-family:monospace;font-size:12px;line-height:2;max-height:260px;overflow-y:auto">
+    {% for k,v in info.headers.items() %}
+    <div><span style="color:var(--accent)">{{ k }}</span><span style="color:var(--muted)">: </span><span style="color:var(--text)">{{ v }}</span></div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="section-header"><h2>📚 Networking Concepts in This Project</h2></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px">
+    {% set concepts = [
+      ("Client-Server Model","Browser = Client, Flask = Server. All requests go to one central server.","badge-green"),
+      ("HTTP Protocol","GET (fetch data), POST (send data), DELETE (remove). Runs over TCP port 5000.","badge-blue"),
+      ("TCP/IP Stack","Flask binds to a socket. Data travels via IP packets over TCP.","badge-blue"),
+      ("REST API","Stateless API: /api/patients, /api/doctors — JSON responses.","badge-orange"),
+      ("DNS Resolution","hostname → IP address. socket.gethostbyname() resolves the server's IP.","badge-green"),
+      ("Ports & Sockets","Server listens on port 5000. Each client connection uses a unique socket.","badge-orange"),
+      ("JSON Data Exchange","HTTP body carries JSON payloads between client browser and server.","badge-blue"),
+      ("Database over Network","SQLite simulates a DB server. In real systems, this runs on a separate host.","badge-green"),
+    ] %}
+    {% for title, desc, badge in concepts %}
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px">
+      <div style="font-weight:600;font-size:13px;margin-bottom:4px">{{ title }}</div>
+      <div style="font-size:12px;color:var(--muted)">{{ desc }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

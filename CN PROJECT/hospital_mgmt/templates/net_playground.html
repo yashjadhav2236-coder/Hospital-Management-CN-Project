@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}Protocol Playground{% endblock %}
+
+{% block content %}
+<style>
+.tabs { display: flex; gap: 8px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+.tab-btn { background: var(--surface); border: 1px solid var(--border); color: var(--muted); padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; transition: all 0.2s; }
+.tab-btn:hover { background: var(--card); color: var(--text); }
+.tab-btn.active { background: rgba(0,212,170,.1); border-color: var(--accent); color: var(--accent); }
+
+.tab-pane { display: none; }
+.tab-pane.active { display: block; animation: fadeIn 0.3s; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+.term-output { background: #000; border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; color: #0f0; font-family: monospace; font-size: 13px; line-height: 1.4; white-space: pre-wrap; min-height: 200px; max-height: 400px; overflow-y: auto;}
+
+.scan-res-open { color: #10b981; font-weight: bold;}
+.scan-res-closed { color: var(--danger); font-weight: bold;}
+</style>
+
+<div class="page-header">
+  <h1>Protocol Playground</h1>
+  <p>Test fundamental network systems: HTTP parsing, DNS resolution, ICMP echo, and TCP connects.</p>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('http')">Raw HTTP Builder</button>
+  <button class="tab-btn" onclick="switchTab('dns')">DNS Lookup</button>
+  <button class="tab-btn" onclick="switchTab('ping')">ICMP Ping</button>
+  <button class="tab-btn" onclick="switchTab('scan')">Port Scanner</button>
+</div>
+
+<!-- HTTP TOOL -->
+<div id="tab-http" class="tab-pane active card">
+  <div class="form-row" style="margin-bottom: 16px;">
+    <div class="form-group">
+      <label>HTTP Method</label>
+      <select id="h-meth">
+        <option>GET</option><option>POST</option><option>DELETE</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Endpoint / Path</label>
+      <input type="text" id="h-path" value="/api/stats">
+    </div>
+  </div>
+  <button class="btn btn-primary" onclick="runHttp()" id="btn-http">Send Raw Request</button>
+  
+  <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-top:20px;">
+    <div>
+      <div style="font-size:12px; margin-bottom:8px; color:var(--muted)">RAW REQUEST (Outgoing)</div>
+      <div class="term-output" id="out-http-req" style="color:#a5d6ff"></div>
+    </div>
+    <div>
+      <div style="font-size:12px; margin-bottom:8px; color:var(--muted)">RAW RESPONSE (Incoming)</div>
+      <div class="term-output" id="out-http-res" style="color:#eab308"></div>
+    </div>
+  </div>
+</div>
+
+<!-- DNS TOOL -->
+<div id="tab-dns" class="tab-pane card">
+  <div class="form-group" style="max-width:400px; margin-bottom:16px;">
+    <label>Domain Name</label>
+    <div style="display:flex; gap:10px;">
+      <input type="text" id="d-domain" value="google.com">
+      <button class="btn btn-primary" onclick="runDns()" id="btn-dns">Resolve <span class="icon">🔍</span></button>
+    </div>
+  </div>
+  <div class="term-output" id="out-dns"></div>
+</div>
+
+<!-- PING TOOL -->
+<div id="tab-ping" class="tab-pane card">
+  <div class="form-group" style="max-width:400px; margin-bottom:16px;">
+    <label>Host or IP Address</label>
+    <div style="display:flex; gap:10px;">
+      <input type="text" id="p-host" value="8.8.8.8">
+      <button class="btn btn-primary" onclick="runPing()" id="btn-ping">Ping <span class="icon">📍</span></button>
+    </div>
+  </div>
+  <div class="term-output" id="out-ping"></div>
+</div>
+
+<!-- PORT SCAN TOOL -->
+<div id="tab-scan" class="tab-pane card">
+  <div class="form-group" style="max-width:400px; margin-bottom:16px;">
+    <label>Target IP (Demo limits to Local/Fast ports)</label>
+    <div style="display:flex; gap:10px;">
+      <input type="text" id="s-host" value="127.0.0.1">
+      <button class="btn btn-primary" onclick="runScan()" id="btn-scan">Scan <span class="icon">🎯</span></button>
+    </div>
+  </div>
+  
+  <table style="max-width: 400px; margin-top:20px;">
+    <thead><tr><th>Port</th><th>Typical Service</th><th>Status</th></tr></thead>
+    <tbody id="out-scan">
+      <tr><td colspan="3" style="text-align:center;color:var(--muted)">Awaiting Scan...</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<script>
+function switchTab(id) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById(`tab-${id}`).classList.add('active');
+}
+
+// HTTP POST helper
+async function doFetch(url, payload, btnId, outId) {
+  const btn = document.getElementById(btnId);
+  btn.disabled = true;
+  if(outId) document.getElementById(outId).textContent = "Processing...";
+  
+  try {
+    const res = await apiPost(url, payload);
+    btn.disabled = false;
+    return res;
+  } catch(e) {
+    btn.disabled = false;
+    if(outId) document.getElementById(outId).textContent = "Error: " + e;
+    return null;
+  }
+}
+
+async function runHttp() {
+  const reqOut = document.getElementById('out-http-req');
+  const resOut = document.getElementById('out-http-res');
+  reqOut.textContent = "Connecting Socket...";
+  resOut.textContent = "Waiting...";
+  
+  const dat = await doFetch('/api/tools/http', { method: document.getElementById('h-meth').value, endpoint: document.getElementById('h-path').value }, 'btn-http', null);
+  if(dat && dat.success) {
+    reqOut.textContent = dat.raw_request;
+    resOut.textContent = dat.raw_response;
+  } else if (dat) {
+    reqOut.textContent = "Failed";
+    resOut.textContent = dat.error;
+  }
+}
+
+async function runDns() {
+  const dom = document.getElementById('d-domain').value;
+  const out = document.getElementById('out-dns');
+  const dat = await doFetch('/api/tools/dns', { domain: dom }, 'btn-dns', 'out-dns');
+  
+  if(dat && dat.success) {
+    out.innerHTML = `Querying: ${dom}\n\n`;
+    out.innerHTML += `Primary Hostname: ${dat.hostname}\n`;
+    if(dat.aliases.length > 0) out.innerHTML += `Aliases: ${dat.aliases.join(', ')}\n`;
+    out.innerHTML += `\nResolved IP Addresses:\n`;
+    dat.ips.forEach(ip => out.innerHTML += `-> ${ip}\n`);
+  } else if(dat) {
+    out.textContent = dat.error;
+  }
+}
+
+async function runPing() {
+  const hst = document.getElementById('p-host').value;
+  const out = document.getElementById('out-ping');
+  out.textContent = `Pinging ${hst}...\nThis may take up to 10 seconds.`;
+  
+  const dat = await doFetch('/api/tools/ping', { host: hst }, 'btn-ping', null);
+  if(dat && dat.success) {
+    out.textContent = dat.output;
+  } else if(dat) {
+    out.textContent = dat.error;
+  }
+}
+
+async function runScan() {
+  const hst = document.getElementById('s-host').value;
+  const tb = document.getElementById('out-scan');
+  tb.innerHTML = `<tr><td colspan="3" style="text-align:center;color:var(--warn)">Scanning ports on ${hst}...</td></tr>`;
+  
+  const dat = await doFetch('/api/tools/scan', { host: hst }, 'btn-scan', null);
+  if(dat && dat.success) {
+    const svcs = { 21:'FTP', 22:'SSH', 53:'DNS', 80:'HTTP', 443:'HTTPS', 3306:'MySQL', 5000:'Flask UI', 5001:'Flask TCP' };
+    let html = '';
+    for(const port in dat.scan_results) {
+      const cls = dat.scan_results[port] === 'Open' ? 'scan-res-open' : 'scan-res-closed';
+      html += `<tr>
+        <td style="font-family:monospace">${port}</td>
+        <td>${svcs[port]}</td>
+        <td class="${cls}">${dat.scan_results[port]}</td>
+      </tr>`;
+    }
+    tb.innerHTML = html;
+  } else if (dat) {
+    tb.innerHTML = `<tr><td colspan="3" style="text-align:center;color:var(--danger)">${dat.error}</td></tr>`;
+  }
+}
+</script>
+{% endblock %}

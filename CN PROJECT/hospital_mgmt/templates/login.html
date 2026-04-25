@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Hospital Management System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        body {
+            background-color: #0d1117;
+            margin: 0;
+            height: 100vh;
+            font-family: 'DM Sans', sans-serif;
+            color: #e6edf3;
+        }
+
+        .auth-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            padding: 20px;
+        }
+
+        .login-container {
+            max-width: 400px;
+            width: 100%;
+            padding: 30px;
+            background: #161b22;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+            border: 1px solid #30363d;
+        }
+        .login-container h2 {
+            text-align: center;
+            color: #f0f6fc;
+            margin-bottom: 25px;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 22px;
+            font-weight: 600;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            color: #f0f6fc;
+            margin-bottom: 8px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        .form-group input {
+            width: 90%;
+            padding: 14px 19px;
+            background: #0d1117;
+            border: 2px solid #30363d;
+            border-radius: 18px;
+            color: #f0f6fc;
+            font-size: 14px;
+            outline: 1px;
+            transition: border-color 0.2s;
+        }
+        .form-group input:focus {
+            border-color: #58a6ff;
+        }
+        .btn {
+            width: 100%;
+            padding: 12px;
+            background: #58a6ff;
+            border: none;
+            border-radius: 8px;
+            color: #0d1117;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: background-color 0.2s;
+        }
+        .btn:hover {
+            background: #388bfd;
+        }
+        .error {
+            color: #f85149;
+            text-align: center;
+            margin-bottom: 20px;
+            padding: 10px;
+            background: rgba(248, 81, 73, 0.1);
+            border-radius: 6px;
+            border: 1px solid rgba(248, 81, 73, 0.3);
+        }
+        .error-message {
+            color: #f85149;
+            font-size: 12px;
+            margin-top: 4px;
+            min-height: 16px;
+        }
+        input.error {
+            border-color: #f85149 !important;
+            background: rgba(248, 81, 73, 0.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="auth-container">
+        <div class="login-container">
+            <h2>Login to Hospital System</h2>
+            {% if error %}
+            <div class="error">{{ error }}</div>
+            {% endif %}
+            <form method="POST" id="loginForm">
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" name="username" required minlength="3" maxlength="50">
+                    <div id="username-error" class="error-message"></div>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" required minlength="6">
+                    <div id="password-error" class="error-message"></div>
+                </div>
+                <button type="submit" class="btn" id="loginBtn">Login</button>
+            </form>
+        </div>
+    </div>
+    <script>
+        function clearErrors() {
+            document.querySelectorAll('.error-message').forEach(el => el.textContent = '');
+            document.querySelectorAll('input').forEach(el => el.classList.remove('error'));
+        }
+
+        function showError(id, message) {
+            document.getElementById(id + '-error').textContent = message;
+            document.getElementById(id).classList.add('error');
+        }
+
+        function validateLoginForm() {
+            clearErrors();
+            let isValid = true;
+
+            const username = document.getElementById('username').value.trim();
+            if (!username || username.length < 3) {
+                showError('username', 'Username must be at least 3 characters');
+                isValid = false;
+            }
+
+            const password = document.getElementById('password').value;
+            if (!password || password.length < 6) {
+                showError('password', 'Password must be at least 6 characters');
+                isValid = false;
+            }
+
+            return isValid;
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            if (!validateLoginForm()) {
+                e.preventDefault();
+                return false;
+            }
+        });
+    </script>
+</body>
+</html>

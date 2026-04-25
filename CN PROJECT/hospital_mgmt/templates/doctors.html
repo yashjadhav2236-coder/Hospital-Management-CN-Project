@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Doctors{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>👨‍⚕️ Doctor Management</h1>
+  <p>Manage hospital staff and their specializations</p>
+</div>
+<div class="card">
+  <div class="section-header">
+    <h2>Medical Staff</h2>
+    <button class="btn btn-primary" onclick="openModal('addDoc')">+ Add Doctor</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Name</th><th>Specialization</th><th>Phone</th><th>Available</th></tr></thead>
+      <tbody>
+        {% for d in doctors %}
+        <tr>
+          <td><code>#{{ d.id }}</code></td>
+          <td><strong>{{ d.name }}</strong></td>
+          <td><span class="badge badge-blue">{{ d.specialization }}</span></td>
+          <td>{{ d.phone }}</td>
+          <td>{% if d.available == 'Yes' %}<span class="badge badge-green">Available</span>{% else %}<span class="badge badge-red">Busy</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-bg" id="addDoc">
+  <div class="modal">
+    <h2>➕ Add Doctor</h2>
+    <div class="form-group">
+      <label>Full Name</label>
+      <input id="d-name" placeholder="Dr. Priya Sharma" required minlength="3" maxlength="100"/>
+      <div id="d-name-error" class="error-message"></div>
+    </div>
+    <div class="form-group">
+      <label>Specialization</label>
+      <input id="d-spec" placeholder="Cardiology" required minlength="2" maxlength="100"/>
+      <div id="d-spec-error" class="error-message"></div>
+    </div>
+    <div class="form-group">
+      <label>Phone</label>
+      <input id="d-phone" type="tel" placeholder="9876543210" required pattern="\d{10}" maxlength="10"/>
+      <div id="d-phone-error" class="error-message"></div>
+    </div>
+    <div class="form-group">
+      <label>Available</label>
+      <select id="d-avail" required>
+        <option value="">Select availability</option>
+        <option value="Yes">Yes</option>
+        <option value="No">No</option>
+      </select>
+      <div id="d-avail-error" class="error-message"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('addDoc')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitDoc()">Save</button>
+    </div>
+  </div>
+</div>
+<script>
+function clearErrors() {
+  document.querySelectorAll('.error-message').forEach(el => el.textContent = '');
+  document.querySelectorAll('input, select').forEach(el => el.classList.remove('error'));
+}
+
+function showError(id, message) {
+  document.getElementById(id + '-error').textContent = message;
+  document.getElementById(id).classList.add('error');
+}
+
+function validateDoctorForm() {
+  clearErrors();
+  let isValid = true;
+
+  const name = document.getElementById('d-name').value.trim();
+  if (!name || name.length < 3) {
+    showError('d-name', 'Name must be at least 3 characters');
+    isValid = false;
+  }
+
+  const specialization = document.getElementById('d-spec').value.trim();
+  if (!specialization || specialization.length < 2) {
+    showError('d-spec', 'Specialization must be at least 2 characters');
+    isValid = false;
+  }
+
+  const phone = document.getElementById('d-phone').value;
+  if (!phone || !/^\d{10}$/.test(phone)) {
+    showError('d-phone', 'Phone must be exactly 10 digits');
+    isValid = false;
+  }
+
+  const available = document.getElementById('d-avail').value;
+  if (!available) {
+    showError('d-avail', 'Please select availability');
+    isValid = false;
+  }
+
+  return isValid;
+}
+
+async function submitDoc() {
+  if (!validateDoctorForm()) {
+    return;
+  }
+
+  const data = {
+    name: document.getElementById('d-name').value.trim(),
+    specialization: document.getElementById('d-spec').value.trim(),
+    phone: document.getElementById('d-phone').value,
+    available: document.getElementById('d-avail').value,
+  };
+
+  try {
+    const res = await apiPost('/api/doctors', data);
+    if (res.success) {
+      showToast('Doctor added successfully!');
+      closeModal('addDoc');
+      // Clear form
+      document.querySelectorAll('#addDoc input, #addDoc select').forEach(el => el.value = '');
+      setTimeout(() => location.reload(), 1000);
+    } else {
+      showToast(res.error || 'Failed to add doctor', 'var(--danger)');
+    }
+  } catch (error) {
+    showToast('Error adding doctor', 'var(--danger)');
+  }
+}
+</script>
+</script>
+{% endblock %}

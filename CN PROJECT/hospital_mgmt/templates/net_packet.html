@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Interactive Packet Builder{% endblock %}
+
+{% block content %}
+<style>
+.packet-builder { display: grid; grid-template-columns: 300px 1fr; gap: 32px; }
+.packet-form { background: var(--surface); padding: 24px; border-radius: var(--radius); border: 1px solid var(--border); }
+
+.packet-display-area { display: flex; align-items: center; justify-content: center; background: url('data:image/svg+xml;utf8,<svg width="20" height="20" xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1" fill="%2330363d"/></svg>'); border-radius: var(--radius); border: 1px solid var(--border); min-height: 400px; position: relative; overflow: hidden; padding: 20px;}
+
+.packet-wire { display: flex; width: 100%; max-width: 800px; height: 120px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); border-radius: 8px; overflow: hidden; opacity: 0; transform: scale(0.9); transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.packet-wire.active { opacity: 1; transform: scale(1); }
+
+/* Blocks */
+.p-block { display: flex; flex-direction: column; justify-content: center; align-items: center; color: #fff; font-weight: 600; font-size: 14px; position: relative; transition: all 0.3s; width: 0; overflow: hidden; white-space: nowrap; }
+.p-block span { opacity: 0; transition: opacity 0.3s 0.3s; display: block; }
+.p-block small { font-size: 10px; opacity: 0; font-weight: 400; font-family: monospace; display: block; margin-top: 4px; transition: opacity 0.3s 0.3s; text-transform: uppercase; background: rgba(0,0,0,0.3); padding: 2px 6px; border-radius: 4px; }
+
+.p-block.revealed { padding-left: 10px; padding-right: 10px; }
+.p-block.revealed span, .p-block.revealed small { opacity: 1; }
+.p-block:hover { filter: brightness(1.2); cursor: pointer; }
+
+/* Colors representing layers */
+.bg-ip { background: linear-gradient(135deg, #10b981, #059669); border-right: 1px solid rgba(0,0,0,0.2); }
+.bg-tcp { background: linear-gradient(135deg, #3b82f6, #2563eb); border-right: 1px solid rgba(0,0,0,0.2); }
+.bg-udp { background: linear-gradient(135deg, #8b5cf6, #7c3aed); border-right: 1px solid rgba(0,0,0,0.2); }
+.bg-payload { background: linear-gradient(135deg, #f59e0b, #d97706); flex: 1; }
+.bg-fcs { background: linear-gradient(135deg, #ef4444, #dc2626); border-left: 1px solid rgba(0,0,0,0.2); }
+
+.tooltip-panel { position: absolute; bottom: 20px; left: 20px; right: 20px; background: var(--card); border: 1px solid var(--border); padding: 16px; border-radius: 8px; transform: translateY(120%); transition: transform 0.3s; z-index: 10; font-size: 13px; line-height: 1.5; color: var(--text); }
+.tooltip-panel.show { transform: translateY(0); }
+.tooltip-title { font-family: 'Space Grotesk', sans-serif; font-size: 16px; color: var(--accent); margin-bottom: 8px; display: flex; justify-content: space-between; }
+</style>
+
+<div class="page-header">
+  <h1>Interactive Packet Builder</h1>
+  <p>Construct a network packet and visualize its encapsulation structure byte-by-byte.</p>
+</div>
+
+<div class="packet-builder">
+  <div class="packet-form">
+    <h3 style="margin-bottom: 20px; font-size: 16px;">Configure Headers</h3>
+    <div class="form-group">
+      <label>Source IP</label>
+      <input type="text" id="sip" value="192.168.1.10">
+    </div>
+    <div class="form-group">
+      <label>Destination IP</label>
+      <input type="text" id="dip" value="10.0.0.5">
+    </div>
+    <div class="form-group">
+      <label>Transport Protocol</label>
+      <select id="proto">
+        <option value="TCP">TCP (Transmission Control Protocol)</option>
+        <option value="UDP">UDP (User Datagram Protocol)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Payload (Application Data)</label>
+      <textarea id="payload" rows="3">GET /patients HTTP/1.1</textarea>
+    </div>
+    <button class="btn btn-primary" style="width:100%; justify-content:center; margin-top:10px" onclick="buildPacket()">Synthesize Packet</button>
+  </div>
+
+  <div class="packet-display-area" id="disp-area">
+    <div class="packet-wire" id="wire">
+      <div class="p-block bg-ip" id="blk-ip" onmouseover="showInfo('ip')" onmouseout="hideInfo()">
+        <span>IPv4 Header</span><small>20 Bytes</small>
+      </div>
+      <div class="p-block bg-tcp" id="blk-trans" onmouseover="showInfo('trans')" onmouseout="hideInfo()">
+        <span id="trans-lbl">TCP Header</span><small id="trans-size">20 Bytes</small>
+      </div>
+      <div class="p-block bg-payload" id="blk-payload" onmouseover="showInfo('payload')" onmouseout="hideInfo()">
+        <span>Data Payload</span><small id="pay-size">0 Bytes</small>
+      </div>
+      <div class="p-block bg-fcs" id="blk-fcs" onmouseover="showInfo('fcs')" onmouseout="hideInfo()">
+        <span>FCS</span><small>4 Bytes</small>
+      </div>
+    </div>
+    
+    <div class="tooltip-panel" id="t-panel">
+      <div class="tooltip-title" id="t-title">Header Details <span></span></div>
+      <div id="t-desc">Hover over a packet fragment to see its details.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentConfig = {};
+
+function buildPacket() {
+  const sip = document.getElementById('sip').value;
+  const dip = document.getElementById('dip').value;
+  const proto = document.getElementById('proto').value;
+  const payload = document.getElementById('payload').value;
+  
+  const payloadBytes = new Blob([payload]).size;
+  currentConfig = { sip, dip, proto, payload, payloadBytes };
+
+  // Setup DOM 
+  const wire = document.getElementById('wire');
+  const blkTrans = document.getElementById('blk-trans');
+  document.getElementById('trans-lbl').textContent = proto + ' Header';
+  document.getElementById('trans-size').textContent = (proto === 'TCP' ? '20' : '8') + ' Bytes';
+  document.getElementById('pay-size').textContent = payloadBytes + ' Bytes';
+  
+  blkTrans.className = `p-block bg-${proto.toLowerCase()}`;
+  
+  // Reset
+  wire.classList.remove('active');
+  document.querySelectorAll('.p-block').forEach(b => {
+    b.classList.remove('revealed');
+    b.style.width = '0px';
+  });
+
+  // Animate Sequence
+  setTimeout(() => {
+    wire.classList.add('active');
+    
+    setTimeout(() => {
+      document.getElementById('blk-payload').style.width = '100%';
+      document.getElementById('blk-payload').classList.add('revealed');
+    }, 500);
+
+    setTimeout(() => {
+      document.getElementById('blk-trans').style.width = '120px';
+      document.getElementById('blk-trans').classList.add('revealed');
+    }, 1200);
+
+    setTimeout(() => {
+      document.getElementById('blk-ip').style.width = '140px';
+      document.getElementById('blk-ip').classList.add('revealed');
+    }, 1900);
+    
+    setTimeout(() => {
+      document.getElementById('blk-fcs').style.width = '80px';
+      document.getElementById('blk-fcs').classList.add('revealed');
+      
+      showToast("Packet Encapsulation Complete!", "#10b981");
+    }, 2600);
+
+  }, 100);
+}
+
+const descriptions = {
+  ip: () => ({
+    tit: `IPv4 Header (Network Layer)`,
+    txt: `<strong>Source IP:</strong> ${currentConfig.sip}<br><strong>Dest IP:</strong> ${currentConfig.dip}<br>Contains version (4), TTL (Time to Live), Protocol (${currentConfig.proto === 'TCP'? 6 : 17}), and physical addressing details required for routing across the internet.`
+  }),
+  trans: () => ({
+    tit: `${currentConfig.proto} Header (Transport Layer)`,
+    txt: currentConfig.proto === 'TCP' 
+      ? `Ensures reliable delivery. Contains Source Port, Dest Port, Sequence Number, Ack Number, and Window Size. Requires 3-way handshake before transmission.`
+      : `Connectionless delivery. Contains Source Port, Dest Port, Length, and Checksum. Fast, but no guarantee of delivery.`
+  }),
+  payload: () => ({
+    tit: `Application Payload`,
+    txt: `<strong>Size:</strong> ${currentConfig.payloadBytes} Bytes<br><strong>Content preview:</strong> <code style="background:#222;padding:2px">"${currentConfig.payload.substring(0,30)}${currentConfig.payload.length>30?'...':''}"</code><br>The actual data being transferred by the hospital management app.`
+  }),
+  fcs: () => ({
+    tit: `Frame Check Sequence (Data Link)`,
+    txt: `A 4-byte CRC (Cyclic Redundancy Check) hash appended at the end of an Ethernet frame to detect corruption during physical transmission over wires.`
+  })
+};
+
+function showInfo(type) {
+  if(!currentConfig.sip) return; // not built yet
+  const panel = document.getElementById('t-panel');
+  const d = descriptions[type]();
+  document.getElementById('t-title').innerHTML = d.tit;
+  document.getElementById('t-desc').innerHTML = d.txt;
+  panel.classList.add('show');
+}
+function hideInfo() {
+  document.getElementById('t-panel').classList.remove('show');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}Network Topology Map{% endblock %}
+
+{% block content %}
+<style>
+.topo-canvas { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); height: 500px; position: relative; overflow: hidden; }
+
+/* Network Nodes */
+.node { position: absolute; width: 80px; height: 80px; background: var(--card); border: 2px solid var(--border); border-radius: 50%; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 10; cursor: pointer; transition: all 0.2s; box-shadow: 0 5px 15px rgba(0,0,0,0.4); }
+.node:hover { border-color: var(--accent); transform: scale(1.1); box-shadow: 0 0 20px rgba(0,212,170,.3); }
+.node-icon { font-size: 28px; line-height: 1; }
+.node-label { font-size: 11px; font-weight: 600; color: var(--text); margin-top: 6px; }
+
+/* Lines (Paths) */
+.path { position: absolute; background: var(--border); height: 4px; z-index: 5; transform-origin: left center; }
+.path-active { animation: pathPulse 2s infinite; }
+@keyframes pathPulse { 0% { background: var(--border); } 50% { background: var(--accent); box-shadow: 0 0 10px var(--accent); } 100% { background: var(--border); } }
+
+/* Animated Packet Dot */
+.dot { position: absolute; width: 14px; height: 14px; background: var(--accent2); border-radius: 50%; z-index: 20; opacity: 0; filter: drop-shadow(0 0 6px var(--accent2)); transition: all 1s linear; }
+
+/* Detail Panel */
+.topo-details { margin-top: 24px; padding: 24px; background: var(--card); border-radius: var(--radius); border: 1px solid var(--border); min-height: 120px; }
+.topo-details h3 { color: var(--accent); font-family: 'Space Grotesk', sans-serif; font-size: 18px; margin-bottom: 8px; display:flex; align-items:center; gap:8px;}
+.info-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 16px; font-size: 14px;}
+.info-label { color: var(--muted); font-size: 11px; text-transform: uppercase; margin-bottom: 2px;}
+
+/* Node Positions (Hardcoded for demo layout) */
+#n-bro { top: 210px; left: 10%; }
+#n-rou { top: 210px; left: 40%;}
+#n-flk { top: 120px; left: 75%;}
+#n-db  { top: 300px; left: 75%;}
+
+/* Lines */
+#l-bro-rou { top: 248px; left: calc(10% + 40px); width: calc(30% - 40px); }
+#l-rou-flk { top: 248px; left: calc(40% + 40px); width: 330px; transform: rotate(-15deg); }
+#l-rou-db  { top: 248px; left: calc(40% + 40px); width: 330px; transform: rotate(15deg); }
+#l-flk-db  { top: 160px; left: calc(75% + 38px); width: 180px; transform: rotate(90deg); }
+</style>
+
+<div class="page-header" style="display:flex; justify-content:space-between; align-items:center;">
+  <div>
+    <h1>Hospital Network Topology</h1>
+    <p>Architecture diagram showing data flow between network entities.</p>
+  </div>
+  <button class="btn btn-primary" onclick="simulateRequest()">Simulate Request Path</button>
+</div>
+
+<div class="topo-canvas">
+  <!-- Paths -->
+  <div class="path" id="l-bro-rou"></div>
+  <div class="path" id="l-rou-flk"></div>
+  <div class="path" id="l-rou-db"></div>
+  <div class="path" id="l-flk-db"></div>
+
+  <!-- Nodes -->
+  <div class="node" id="n-bro" onclick="selNode('bro')">
+    <div class="node-icon">💻</div><div class="node-label">Client PC</div>
+  </div>
+  <div class="node" id="n-rou" onclick="selNode('rou')">
+    <div class="node-icon">🖧</div><div class="node-label">HQ Router</div>
+  </div>
+  <div class="node" id="n-flk" onclick="selNode('flk')">
+    <div class="node-icon">🖥️</div><div class="node-label">Flask Server</div>
+  </div>
+  <div class="node" id="n-db" onclick="selNode('db')">
+    <div class="node-icon">🗄️</div><div class="node-label">SQLite DB</div>
+  </div>
+  
+  <!-- Packet Dot -->
+  <div class="dot" id="p-dot"></div>
+</div>
+
+<div class="topo-details" id="t-details">
+  <div style="color:var(--muted); font-size:14px; text-align:center; padding: 20px;">Click on any node in the map to view its technical networking details.</div>
+</div>
+
+<script>
+const nData = {
+  bro: { i: '💻', n: "Doctor's Client PC", ip: "192.168.1.45 (DHCP Dynamic)", mac: "00:1A:2B:3C:4D:5E", os: "Windows 11 / Chrome Browser", fn: "Initiates HTTP GET/POST requests and renders HTML responses." },
+  rou: { i: '🖧', n: "Hospital HQ Router", ip: "192.168.1.1 (Gateway)", mac: "C0:FF:EE:00:11:22", os: "Cisco IOS", fn: "Routes packets between internal VLANs and NATs traffic to the Server Subnet." },
+  flk: { i: '🖥️', n: "Python WSGI Server", ip: "10.0.0.100 (Static IP)", mac: "AA:BB:CC:DD:EE:FF", os: "Host OS (Python 3.10)", fn: "Listens on TCP Port 5000. Handles routing, security, and template rendering." },
+  db:  { i: '🗄️', n: "Storage Appliance", ip: "localhost / File System", mac: "N/A", os: "SQLite3 Library", fn: "Provides ACID compliant persistence for hospital records." }
+};
+
+function selNode(id) {
+  const d = nData[id];
+  document.getElementById('t-details').innerHTML = `
+    <h3>${d.i} ${d.n}</h3>
+    <div class="info-grid">
+      <div><div class="info-label">IP Address</div><div style="color:var(--accent)">${d.ip}</div></div>
+      <div><div class="info-label">MAC Address</div><div style="font-family:monospace; color:#a5d6ff">${d.mac}</div></div>
+      <div><div class="info-label">Environment</div><div>${d.os}</div></div>
+    </div>
+    <div style="margin-top:20px;">
+      <div class="info-label">Primary Function</div>
+      <p style="font-size:13px;">${d.fn}</p>
+    </div>
+  `;
+  document.querySelectorAll('.node').forEach(n => n.style.borderColor = 'var(--border)');
+  document.getElementById(`n-${id}`).style.borderColor = 'var(--accent2)';
+}
+
+function simulateRequest() {
+  const dot = document.getElementById('p-dot');
+  // Coordinates based on node centers
+  const pts = [
+    {x: '10%', y: 243}, // Client
+    {x: '40%', y: 243}, // Router
+    {x: '75%', y: 153}, // Flask
+    {x: '75%', y: 333}, // DB
+  ];
+  
+  dot.style.opacity = '1';
+  dot.style.left = `calc(${pts[0].x} + 33px)`;
+  dot.style.top = `${pts[0].y}px`;
+  
+  // Highlight path 1
+  document.getElementById('l-bro-rou').classList.add('path-active');
+  
+  setTimeout(() => {
+    dot.style.left = `calc(${pts[1].x} + 33px)`;
+  }, 100);
+  
+  setTimeout(() => {
+    document.getElementById('l-rou-flk').classList.add('path-active');
+    dot.style.left = `calc(${pts[2].x} + 33px)`;
+    dot.style.top = `${pts[2].y}px`;
+  }, 1100);
+  
+  setTimeout(() => {
+    document.getElementById('l-flk-db').classList.add('path-active');
+    dot.style.top = `${pts[3].y}px`;
+  }, 2100);
+  
+  setTimeout(() => {
+    // Return path
+    dot.style.background = '#eab308'; // change color for response
+    dot.style.top = `${pts[2].y}px`;
+  }, 3100);
+  
+  setTimeout(() => {
+    document.getElementById('l-flk-db').classList.remove('path-active');
+    dot.style.left = `calc(${pts[1].x} + 33px)`;
+    dot.style.top = `${pts[1].y}px`;
+  }, 4100);
+  
+  setTimeout(() => {
+    document.getElementById('l-rou-flk').classList.remove('path-active');
+    dot.style.left = `calc(${pts[0].x} + 33px)`;
+  }, 5100);
+  
+  setTimeout(() => {
+    document.getElementById('l-bro-rou').classList.remove('path-active');
+    dot.style.opacity = '0';
+    setTimeout(() => { dot.style.background = 'var(--accent2)'; dot.style.transition = 'none'; dot.style.left='0'; dot.style.top='0'; dot.offsetHeight; dot.style.transition = 'all 1s linear';}, 1000);
+    showToast("Request & Response Simulation Complete", "var(--accent)");
+  }, 6100);
+}
+</script>
+{% endblock %}

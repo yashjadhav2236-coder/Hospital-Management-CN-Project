@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block title %}Patients{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1>🧑‍⚕️ Patient Management</h1>
+  <p>Add, view and manage hospital patients — data stored via SQLite over the server</p>
+</div>
+
+<div class="card">
+  <div class="section-header">
+    <h2>All Patients</h2>
+    <button class="btn btn-primary" onclick="openModal('addPatient')">+ Add Patient</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>Name</th><th>Age</th><th>Gender</th>
+          <th>Disease</th><th>Doctor</th><th>Ward</th><th>Status</th><th>Admitted</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="ptable">
+        {% for p in patients %}
+        <tr id="row-{{ p.id }}">
+          <td><code>#{{ p.id }}</code></td>
+          <td><strong>{{ p.name }}</strong></td>
+          <td>{{ p.age }}</td>
+          <td>{{ p.gender }}</td>
+          <td>{{ p.disease }}</td>
+          <td>{{ p.doctor_name or '—' }}</td>
+          <td>{{ p.ward }}</td>
+          <td>
+            {% if p.status == 'Admitted' %}<span class="badge badge-green">Admitted</span>
+            {% elif p.status == 'Critical' %}<span class="badge badge-red">Critical</span>
+            {% else %}<span class="badge badge-blue">{{ p.status }}</span>{% endif %}
+          </td>
+          <td style="color:var(--muted);font-size:12px">{{ p.admitted_on }}</td>
+          <td><button class="btn btn-danger btn-sm" onclick="deletePatient({{p.id}})">Delete</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Patient Modal -->
+<div class="modal-bg" id="addPatient">
+  <div class="modal">
+    <h2>➕ Add New Patient</h2>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Full Name</label>
+        <input id="p-name" placeholder="e.g. Ravi Kumar" required minlength="3" maxlength="100"/>
+        <div class="error-message" id="p-name-error"></div>
+      </div>
+      <div class="form-group">
+        <label>Age</label>
+        <input id="p-age" type="number" min="0" max="120" placeholder="30" required/>
+        <div class="error-message" id="p-age-error"></div>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Gender</label>
+        <select id="p-gender" required>
+          <option value="">Select Gender</option>
+          <option>Male</option><option>Female</option><option>Other</option>
+        </select>
+        <div class="error-message" id="p-gender-error"></div>
+      </div>
+      <div class="form-group">
+        <label>Phone</label>
+        <input id="p-phone" placeholder="9876543210" pattern="[0-9]{10}" maxlength="10" required/>
+        <div class="error-message" id="p-phone-error"></div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Disease / Condition</label>
+      <input id="p-disease" placeholder="e.g. Hypertension" required minlength="1" maxlength="200"/>
+      <div class="error-message" id="p-disease-error"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Assign Doctor</label>
+        <select id="p-doctor" required>
+          <option value="">Select Doctor</option>
+          {% for d in doctors %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
+        </select>
+        <div class="error-message" id="p-doctor-error"></div>
+      </div>
+      <div class="form-group">
+        <label>Ward</label>
+        <select id="p-ward" required>
+          <option value="">Select Ward</option>
+          <option>Ward A</option><option>Ward B</option><option>Ward C</option><option>ICU</option>
+        </select>
+        <div class="error-message" id="p-ward-error"></div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Status</label>
+      <select id="p-status" required>
+        <option value="">Select Status</option>
+        <option>Admitted</option><option>Critical</option><option>Discharged</option>
+      </select>
+      <div class="error-message" id="p-status-error"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('addPatient')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitPatient()">Save Patient</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function clearErrors() {
+  document.querySelectorAll('.error-message').forEach(el => el.textContent = '');
+  document.querySelectorAll('input, select').forEach(el => el.classList.remove('error'));
+}
+
+function showError(id, message) {
+  document.getElementById(id + '-error').textContent = message;
+  document.getElementById(id).classList.add('error');
+}
+
+function validatePatientForm() {
+  clearErrors();
+  let isValid = true;
+
+  const name = document.getElementById('p-name').value.trim();
+  if (!name || name.length < 3) {
+    showError('p-name', 'Name must be at least 3 characters');
+    isValid = false;
+  }
+
+  const age = document.getElementById('p-age').value;
+  if (!age || isNaN(age) || age < 0 || age > 120) {
+    showError('p-age', 'Age must be between 0 and 120');
+    isValid = false;
+  }
+
+  const gender = document.getElementById('p-gender').value;
+  if (!gender || !["Male", "Female", "Other"].includes(gender)) {
+    showError('p-gender', 'Please select a valid gender');
+    isValid = false;
+  }
+
+  const phone = document.getElementById('p-phone').value;
+  if (!phone || !/^\d{10}$/.test(phone)) {
+    showError('p-phone', 'Phone must be exactly 10 digits');
+    isValid = false;
+  }
+
+  const disease = document.getElementById('p-disease').value.trim();
+  if (!disease || disease.length < 1) {
+    showError('p-disease', 'Disease is required');
+    isValid = false;
+  }
+
+  const doctor = document.getElementById('p-doctor').value;
+  if (!doctor) {
+    showError('p-doctor', 'Please select a doctor');
+    isValid = false;
+  }
+
+  const ward = document.getElementById('p-ward').value;
+  if (!ward || !["Ward A", "Ward B", "Ward C", "ICU"].includes(ward)) {
+    showError('p-ward', 'Please select a valid ward');
+    isValid = false;
+  }
+
+  const status = document.getElementById('p-status').value;
+  if (!status || !["Admitted", "Discharged", "Critical"].includes(status)) {
+    showError('p-status', 'Please select a valid status');
+    isValid = false;
+  }
+
+  return isValid;
+}
+
+async function submitPatient() {
+  if (!validatePatientForm()) {
+    return;
+  }
+
+  const data = {
+    name: document.getElementById('p-name').value.trim(),
+    age: parseInt(document.getElementById('p-age').value),
+    gender: document.getElementById('p-gender').value,
+    phone: document.getElementById('p-phone').value,
+    disease: document.getElementById('p-disease').value.trim(),
+    doctor_id: parseInt(document.getElementById('p-doctor').value),
+    ward: document.getElementById('p-ward').value,
+    status: document.getElementById('p-status').value,
+  };
+
+  try {
+    const res = await apiPost('/api/patients', data);
+    if (res.success) {
+      showToast('Patient added successfully!');
+      closeModal('addPatient');
+      // Clear form
+      document.querySelectorAll('#addPatient input, #addPatient select').forEach(el => el.value = '');
+      setTimeout(() => location.reload(), 1000);
+    } else {
+      showToast(res.error || 'Failed to add patient', 'var(--danger)');
+    }
+  } catch (error) {
+    showToast('Error adding patient', 'var(--danger)');
+  }
+}
+</script>
+
+<script>
+async function deletePatient(id) {
+  if (!confirm('Delete this patient?')) return;
+  const res = await apiDelete('/api/patients/' + id);
+  if (res.success) { document.getElementById('row-' + id).remove(); showToast('Deleted'); }
+}
+</script>
+  
+{% endblock %}

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MediNet HMS — {% block title %}Dashboard{% endblock %}</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:       #0d1117;
+      --surface:  #161b22;
+      --card:     #1c2330;
+      --border:   #30363d;
+      --accent:   #00d4aa;
+      --accent2:  #3b82f6;
+      --danger:   #f85149;
+      --warn:     #f0883e;
+      --text:     #e6edf3;
+      --muted:    #8b949e;
+      --radius:   12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 240px; min-height: 100vh; background: var(--surface);
+      border-right: 1px solid var(--border); display: flex; flex-direction: column;
+      position: fixed; top: 0; left: 0; z-index: 100;
+      height: 100vh; overflow-y: auto;
+    }
+    .sidebar-logo {
+      padding: 24px 20px; border-bottom: 1px solid var(--border);
+      font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700;
+      color: var(--accent); letter-spacing: -0.3px;
+    }
+    .sidebar-logo span { color: var(--text); }
+    .sidebar-logo small { display: block; font-size: 10px; color: var(--muted); font-weight: 400; margin-top: 2px; letter-spacing: 1px; text-transform: uppercase; }
+    .nav { flex: 1; padding: 16px 0; }
+    .nav-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); padding: 8px 20px 4px; }
+    .nav a {
+      display: flex; align-items: center; gap: 10px; padding: 10px 20px;
+      color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500;
+      border-left: 3px solid transparent; transition: all .2s;
+    }
+    .nav a:hover, .nav a.active { color: var(--text); background: rgba(0,212,170,.06); border-left-color: var(--accent); }
+    .nav a .icon { font-size: 16px; width: 20px; text-align: center; }
+
+    /* Main */
+    .main { margin-left: 240px; flex: 1; padding: 32px; min-height: 100vh; }
+    .page-header { margin-bottom: 28px; }
+    .page-header h1 { font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700; }
+    .page-header p { color: var(--muted); font-size: 14px; margin-top: 4px; }
+
+    /* Cards */
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 28px; }
+    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; position: relative; overflow: hidden; }
+    .stat-card::before { content:''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--accent-color, var(--accent)); }
+    .stat-num { font-family: 'Space Grotesk', sans-serif; font-size: 36px; font-weight: 700; line-height: 1; }
+    .stat-label { font-size: 12px; color: var(--muted); margin-top: 6px; text-transform: uppercase; letter-spacing: .8px; }
+    .stat-icon { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 32px; opacity: .15; }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { text-align: left; padding: 10px 14px; font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); border-bottom: 1px solid var(--border); font-weight: 600; }
+    td { padding: 12px 14px; border-bottom: 1px solid rgba(48,54,61,.5); }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,.02); }
+
+    /* Badges */
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+    .badge-green  { background: rgba(0,212,170,.15); color: var(--accent); }
+    .badge-blue   { background: rgba(59,130,246,.15); color: var(--accent2); }
+    .badge-red    { background: rgba(248,81,73,.15); color: var(--danger); }
+    .badge-orange { background: rgba(240,136,62,.15); color: var(--warn); }
+
+    /* Buttons */
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; border: none; transition: all .2s; text-decoration: none; font-family: inherit; }
+    .btn-primary { background: var(--accent); color: #0d1117; }
+    .btn-primary:hover { background: #00bfa3; }
+    .btn-danger  { background: rgba(248,81,73,.15); color: var(--danger); border: 1px solid rgba(248,81,73,.3); }
+    .btn-danger:hover  { background: rgba(248,81,73,.25); }
+    .btn-sm { padding: 5px 12px; font-size: 12px; }
+
+    /* Modal */
+    .modal-bg { display:none; position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:999; align-items:center; justify-content:center; }
+    .modal-bg.open { display: flex; }
+    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 32px; width: 480px; max-width: 95vw; max-height: 90vh; overflow-y: auto; }
+    .modal h2 { font-family: 'Space Grotesk', sans-serif; font-size: 18px; margin-bottom: 20px; }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 500; text-transform: uppercase; letter-spacing: .6px; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px; color: var(--text); font-size: 14px; font-family: inherit; outline: none;
+    }
+    .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 24px; justify-content: flex-end; }
+    .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+
+    /* Toast */
+    #toast { position: fixed; bottom: 24px; right: 24px; background: var(--accent); color: #0d1117; padding: 12px 20px; border-radius: 8px; font-size: 14px; font-weight: 600; opacity: 0; transform: translateY(10px); transition: all .3s; z-index: 9999; }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    .section-header h2 { font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 600; }
+
+    /* Form Validation */
+    .error-message { color: var(--danger); font-size: 12px; margin-top: 4px; min-height: 16px; }
+    input.error, select.error { border-color: var(--danger) !important; background: rgba(248, 81, 73, 0.1); }
+
+    /* Analytics dashboard reused styling */
+    .main-content { margin-left: 250px; padding: 20px; min-height: 100vh; background: #0d1117; }
+    .analytics-wrapper { max-width: 1000px; margin: 0 auto; }
+    .chart-container { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 30px; margin-top: 20px; }
+    .chart-card { background: #161b22; padding: 20px; border-radius: 12px; width: 420px; min-height: 360px; max-height: 500px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border: 1px solid #30363d; display: flex; flex-direction: column; align-items: center; }
+    .chart-card h3 { color: #f0f6fc; margin-bottom: 15px; text-align: center; width: 100%; font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 600; }
+    canvas { display: block; margin: 0 auto; max-width: 100%; height: 280px !important; }
+    .chart-card canvas { width: 100% !important; }
+
+    @media (max-width: 768px) {
+      .chart-container { flex-direction: column; align-items: center; gap: 20px; padding: 15px; }
+      .chart-card { width: 100%; max-width: 400px; }
+    }
+  </style>
+</head>
+<body>
+
+<nav class="sidebar">
+  <div class="sidebar-logo">MediNet<span> HMS</span><small>Hospital Network Server</small></div>
+  <div class="nav">
+    <div class="nav-label">Main</div>
+    <a href="/" class="{% if request.path=='/' %}active{% endif %}"><span class="icon">⬛</span> Dashboard</a>
+    <a href="/patients" class="{% if '/patients' in request.path %}active{% endif %}"><span class="icon">🧑‍⚕️</span> Patients</a>
+    <a href="/doctors" class="{% if '/doctors' in request.path %}active{% endif %}"><span class="icon">👨‍⚕️</span> Doctors</a>
+    <a href="/appointments" class="{% if '/appointments' in request.path %}active{% endif %}"><span class="icon">📅</span> Appointments</a>
+    <a href="/inventory" class="{% if '/inventory' in request.path %}active{% endif %}"><span class="icon">💊</span> Inventory</a>
+    <div class="nav-label">Analytics & Reports</div>
+    <a href="/analytics" class="{% if '/analytics' in request.path %}active{% endif %}"><span class="icon">📊</span> Analytics Dashboard</a>
+    <div class="nav-label">Networks Lab</div>
+    <a href="/network" class="{% if request.path == '/network' %}active{% endif %}"><span class="icon">🌐</span> Server Info</a>
+    <a href="/net/monitor" class="{% if '/net/monitor' in request.path %}active{% endif %}"><span class="icon">📡</span> Traffic Monitor</a>
+    <a href="/net/tcp" class="{% if '/net/tcp' in request.path %}active{% endif %}"><span class="icon">🔌</span> TCP Socket Demo</a>
+    <a href="/net/packet" class="{% if '/net/packet' in request.path %}active{% endif %}"><span class="icon">📦</span> Packet Builder</a>
+    <a href="/net/osi" class="{% if '/net/osi' in request.path %}active{% endif %}"><span class="icon">📚</span> OSI Model</a>
+    <a href="/net/topology" class="{% if '/net/topology' in request.path %}active{% endif %}"><span class="icon">🗺️</span> Topology Map</a>
+    <a href="/net/playground" class="{% if '/net/playground' in request.path %}active{% endif %}"><span class="icon">🧰</span> Protocol Tools</a>
+    <div class="nav-label">Account</div>
+    <div style="padding: 10px 20px; color: var(--muted); font-size: 12px;">
+      Logged in as: <strong style="color: var(--text);">{{ username }}</strong><br>
+      Role: <span class="badge badge-blue">{{ role }}</span>
+    </div>
+    <a href="/logout"><span class="icon">🚪</span> Logout</a>
+</nav>
+
+<main class="main">
+  {% block content %}{% endblock %}
+</main>
+
+<div id="toast"></div>
+
+<script>
+function showToast(msg, color) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = color || 'var(--accent)';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+async function apiPost(url, data) {
+  const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data) });
+  return r.json();
+}
+async function apiDelete(url) {
+  const r = await fetch(url, { method:'DELETE' });
+  return r.json();
+}
+</script>
+
+</body>
+</html>

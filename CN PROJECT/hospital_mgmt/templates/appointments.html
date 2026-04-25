@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Appointments{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>📅 Appointments</h1>
+  <p>Schedule and manage patient-doctor appointments</p>
+</div>
+<div class="card">
+  <div class="section-header">
+    <h2>All Appointments</h2>
+    <button class="btn btn-primary" onclick="openModal('addAppt')">+ New Appointment</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Patient</th><th>Doctor</th><th>Date</th><th>Time</th><th>Reason</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for a in appointments %}
+        <tr>
+          <td><code>#{{ a.id }}</code></td>
+          <td><strong>{{ a.patient_name }}</strong></td>
+          <td>{{ a.doctor_name or '—' }}</td>
+          <td>{{ a.date }}</td>
+          <td>{{ a.time }}</td>
+          <td>{{ a.reason }}</td>
+          <td><span class="badge badge-green">{{ a.status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-bg" id="addAppt">
+  <div class="modal">
+    <h2>📅 Schedule Appointment</h2>
+    <div class="form-group">
+      <label>Patient Name</label>
+      <input id="a-patient" placeholder="Patient full name" required minlength="3" maxlength="100"/>
+      <div id="a-patient-error" class="error-message"></div>
+    </div>
+    <div class="form-group">
+      <label>Doctor</label>
+      <select id="a-doctor" required>
+        <option value="">Select a doctor</option>
+        {% for d in doctors %}<option value="{{ d.id }}">{{ d.name }} — {{ d.specialization }}</option>{% endfor %}
+      </select>
+      <div id="a-doctor-error" class="error-message"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Date</label>
+        <input id="a-date" type="date" required/>
+        <div id="a-date-error" class="error-message"></div>
+      </div>
+      <div class="form-group">
+        <label>Time</label>
+        <input id="a-time" type="time" required/>
+        <div id="a-time-error" class="error-message"></div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Reason</label>
+      <input id="a-reason" placeholder="e.g. Follow-up checkup" required minlength="5" maxlength="200"/>
+      <div id="a-reason-error" class="error-message"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('addAppt')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitAppt()">Book</button>
+    </div>
+  </div>
+</div>
+<script>
+function clearErrors() {
+  document.querySelectorAll('.error-message').forEach(el => el.textContent = '');
+  document.querySelectorAll('input, select').forEach(el => el.classList.remove('error'));
+}
+
+function showError(id, message) {
+  document.getElementById(id + '-error').textContent = message;
+  document.getElementById(id).classList.add('error');
+}
+
+function validateAppointmentForm() {
+  clearErrors();
+  let isValid = true;
+
+  const patient = document.getElementById('a-patient').value.trim();
+  if (!patient || patient.length < 3) {
+    showError('a-patient', 'Patient name must be at least 3 characters');
+    isValid = false;
+  }
+
+  const doctor = document.getElementById('a-doctor').value;
+  if (!doctor) {
+    showError('a-doctor', 'Please select a doctor');
+    isValid = false;
+  }
+
+  const date = document.getElementById('a-date').value;
+  if (!date) {
+    showError('a-date', 'Please select a date');
+    isValid = false;
+  } else {
+    const selectedDate = new Date(date);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (selectedDate < today) {
+      showError('a-date', 'Date cannot be in the past');
+      isValid = false;
+    }
+  }
+
+  const time = document.getElementById('a-time').value;
+  if (!time) {
+    showError('a-time', 'Please select a time');
+    isValid = false;
+  }
+
+  const reason = document.getElementById('a-reason').value.trim();
+  if (!reason || reason.length < 5) {
+    showError('a-reason', 'Reason must be at least 5 characters');
+    isValid = false;
+  }
+
+  return isValid;
+}
+
+async function submitAppt() {
+  if (!validateAppointmentForm()) {
+    return;
+  }
+
+  const data = {
+    patient_name: document.getElementById('a-patient').value.trim(),
+    doctor_id: parseInt(document.getElementById('a-doctor').value),
+    date: document.getElementById('a-date').value,
+    time: document.getElementById('a-time').value,
+    reason: document.getElementById('a-reason').value.trim(),
+  };
+
+  try {
+    const res = await apiPost('/api/appointments', data);
+    if (res.success) {
+      showToast('Appointment booked successfully!');
+      closeModal('addAppt');
+      // Clear form
+      document.querySelectorAll('#addAppt input, #addAppt select').forEach(el => el.value = '');
+      setTimeout(() => location.reload(), 1000);
+    } else {
+      showToast(res.error || 'Failed to book appointment', 'var(--danger)');
+    }
+  } catch (error) {
+    showToast('Error booking appointment', 'var(--danger)');
+  }
+}
+</script>
+{% endblock %}
